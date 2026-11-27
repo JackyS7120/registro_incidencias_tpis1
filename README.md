@@ -26,6 +26,10 @@ Aplicacion movil desarrollada para el registro y gestion de incidencias de equip
 - Integracion de Callbacks y estudio del ciclo de vida de la aplicacion.
 - Uso de `rememberSaveable` para la conservacion de estado.
 - Uso e implementacion de `viewModel` como remplazo de `rememberSaveable` para la conservacion de estado de las varibles principales.
+- Persistencia local con Room: Almacenamiento de incidencias en base de datos SQLite local (`AppDatabase`, `Incidencia` y `IncidenciaDao`) que se mantiene al cerrar y reabrir la aplicación.
+- Operaciones CRUD completas: Creación, listado reactivo con `Flow`, consulta por `id`, actualización y eliminación de registros.
+- Vista de detalle y confirmación: Al seleccionar una incidencia se abre su detalle para editar título, descripción o prioridad, e incluye un cuadro de diálogo de confirmación antes de eliminar.
+- Separación de interfaz y estado: Tarjetas independientes para **Actividad reciente** y **Equipos reportados**, con `IncidenciaViewModel` como fuente de estado y `rememberSaveable` para conservar la selección y los cambios en edición al rotar la pantalla.
 ## Como ejecutar el proyecto
 1. Clonar este repositorio o descargarlo como zip
 2. Abrir la carpeta en **Android Studio**

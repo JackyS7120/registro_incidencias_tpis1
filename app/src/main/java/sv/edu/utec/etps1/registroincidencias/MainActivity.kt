@@ -18,6 +18,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
@@ -31,7 +32,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
 import sv.edu.utec.etps1.registroincidencias.ui.theme.RegistroIncidenciasTheme
 import kotlin.math.sqrt
@@ -78,57 +78,35 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-//======================================================================
-//2. INTEGRACION DE VIEWMODEL (Remplazo de rememberSaveable)
-//======================================================================
-class IncidenciaViewModel : ViewModel(){
-    var titulo by mutableStateOf("")
-        private set
-    var descripcion by mutableStateOf("")
-        private set
-    var prioridad by mutableStateOf("")
-        private set
-    var mensaje by mutableStateOf("")
-        private set
-
-    fun updTitulo(valor: String){
-        titulo = valor
-    }
-
-    fun updDescripcion(valor: String){
-        descripcion = valor
-    }
-
-    fun updPrioridad(valor: String){
-        prioridad = valor
-    }
-
-    fun updMensaje(newMensaje: String){
-        mensaje = newMensaje
-    }
-}
-
 // ============================================================================
-// 3. COMPONENTE PRINCIPAL DE LA PANTALLA
+// 2. COMPONENTE PRINCIPAL DE LA PANTALLA
 // ============================================================================
 @Composable
 fun RegistroIncidenciasApp(viewModel: IncidenciaViewModel = viewModel()) {
-    // ------------------------------------------------------------------------
-    // SECCIÓN A: ESTADOS REACTIVOS DEL FORMULARIO (Actualmente implementado en ViewModel)
-    // ------------------------------------------------------------------------
-    //var titulo by rememberSaveable { mutableStateOf("") }
-    //var descripcion by rememberSaveable { mutableStateOf("") }
-    //var prioridad by rememberSaveable { mutableStateOf("Media")}
-    //var mensaje by rememberSaveable { mutableStateOf("No se encontraron registros.") }
+    val listaIncidencias by viewModel.incidencias.collectAsState()
+    var selectedId by rememberSaveable { mutableStateOf<Int?>(null) }
 
-    // Controladores de interfaz: desplazamiento, foco de teclado y visibilidad de teclado
+    if (selectedId != null) {
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = MaterialTheme.colorScheme.background
+        ) {
+            DetalleIncidenciaScreen(
+                incidenciaId = selectedId!!,
+                viewModel = viewModel,
+                onBack = { selectedId = null }
+            )
+        }
+        return
+    }
+
     val scrollState = rememberScrollState()
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
     val prioridades = listOf("Baja", "Media", "Alta")
 
     // ------------------------------------------------------------------------
-    // SECCIÓN B: GESTIÓN DEL SENSOR HARDWARE (Acelerómetro)
+    // SECCIÓN A: GESTIÓN DEL SENSOR HARDWARE (Acelerómetro)
     // Conecta la app con el subsistema de sensores de Android mediante SensorManager.
     // ------------------------------------------------------------------------
     val context = LocalContext.current
@@ -147,7 +125,7 @@ fun RegistroIncidenciasApp(viewModel: IncidenciaViewModel = viewModel()) {
     var estado by remember { mutableStateOf("Dispositivo estable") }
 
     // ------------------------------------------------------------------------
-    // SECCIÓN C: CICLO DE VIDA CONTROLADO CON DisposableEffect
+    // SECCIÓN B: CICLO DE VIDA CONTROLADO CON DisposableEffect
     // Evita registrar múltiples escuchadores en cada recomposición y previene fugas de memoria.
     // ------------------------------------------------------------------------
     DisposableEffect(accelerometer) {
@@ -194,7 +172,7 @@ fun RegistroIncidenciasApp(viewModel: IncidenciaViewModel = viewModel()) {
     }
 
     // ------------------------------------------------------------------------
-    // SECCIÓN D: ESTRUCTURA VISUAL DE LA INTERFAZ (UI)
+    // SECCIÓN C: ESTRUCTURA VISUAL DE LA INTERFAZ (UI)
     // ------------------------------------------------------------------------
     Surface(
         modifier = Modifier.fillMaxSize(),
@@ -233,7 +211,7 @@ fun RegistroIncidenciasApp(viewModel: IncidenciaViewModel = viewModel()) {
                 Spacer(modifier = Modifier.height(24.dp))
 
                 // ------------------------------------------------------------
-                // SUB-SECCIÓN D1: TARJETA DE DIAGNÓSTICO DE HARDWARE (SENSOR)
+                // SUB-SECCIÓN C1: TARJETA DE DIAGNÓSTICO DE HARDWARE (SENSOR)
                 // Muestra valores en tiempo real o mensaje de no disponibilidad
                 // ------------------------------------------------------------
                 Card(
@@ -274,7 +252,7 @@ fun RegistroIncidenciasApp(viewModel: IncidenciaViewModel = viewModel()) {
                 Spacer(modifier = Modifier.height(24.dp))
 
                 // ------------------------------------------------------------
-                // SUB-SECCIÓN D2: ENTRADA DE TEXTO CON ACCIONES IME
+                // SUB-SECCIÓN C2: ENTRADA DE TEXTO CON ACCIONES IME
                 // ------------------------------------------------------------
                 // Campo Título: Mayúscula automática y salto con tecla Next
                 OutlinedTextField(
@@ -313,7 +291,7 @@ fun RegistroIncidenciasApp(viewModel: IncidenciaViewModel = viewModel()) {
                 Spacer(modifier = Modifier.height(20.dp))
 
                 // ------------------------------------------------------------
-                // SUB-SECCIÓN D3: SELECTOR TÁCTIL DE PRIORIDAD (Cards)
+                // SUB-SECCIÓN C3: SELECTOR TÁCTIL DE PRIORIDAD (Cards)
                 // ------------------------------------------------------------
                 Text(
                     text = "Prioridad de la incidencia: ",
@@ -372,12 +350,7 @@ fun RegistroIncidenciasApp(viewModel: IncidenciaViewModel = viewModel()) {
                 Button(
                     onClick = {
                         keyboardController?.hide()
-                        val newMensaje = if (viewModel.titulo.isNotBlank() && viewModel.descripcion.isNotBlank()) {
-                            "Reporte preparado: ${viewModel.titulo} [Prioridad ${viewModel.prioridad}]"
-                        } else {
-                            "Por favor ingresa un titulo y una descripcion para la incidencia."
-                        }
-                        viewModel.updMensaje(newMensaje)
+                        viewModel.guardarIncidencia()
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -386,27 +359,204 @@ fun RegistroIncidenciasApp(viewModel: IncidenciaViewModel = viewModel()) {
 
                 Spacer(modifier = Modifier.height(24.dp))
 
-                // Tarjeta de retroalimentación final
+                //Tarjeta 1: Estado de actividad reciente
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant
+                    )
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Text(
+                            text = "Actividad reciente",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = viewModel.mensaje.ifBlank {
+                                "Sin acciones recientes."
+                            }
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(20.dp))
+
+                //Tarjeta 2: Listado de los incidentes registrados
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Text(
                             text = "Equipos reportados.",
-                            style = MaterialTheme.typography.titleMedium
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
                         )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(text = viewModel.mensaje)
+                        Spacer(modifier = Modifier.height(8.dp))
+                        if (listaIncidencias.isEmpty()) {
+                            Text(text = "No se encontraron registros.")
+                        } else {
+                            listaIncidencias.forEach { item ->
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable { selectedId = item.id }
+                                        .padding(vertical = 6.dp)
+                                ) {
+                                    HorizontalDivider(modifier = Modifier.padding(bottom = 6.dp))
+                                    Text(
+                                        text = "${item.titulo} [${item.prioridad}]",
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(text = item.descripcion)
+                                }
+                            }
+                        }
                     }
                 }
-
                 Spacer(modifier = Modifier.height(24.dp))
 
             }
             // Pie de página con versión del prototipo
             Text(
-                text = "Prototipo inicial - Implementacion de ViewModel",
+                text = "Prototipo final - Implementacion de Base de Datos",
                 fontSize = 12.sp,
                 textAlign = TextAlign.Center
             )
+        }
+    }
+}
+
+@Composable
+fun DetalleIncidenciaScreen(
+    incidenciaId: Int,
+    viewModel: IncidenciaViewModel,
+    onBack: () -> Unit
+    ) {
+    var showDeleteDialog by remember { mutableStateOf(false) }
+    val incidenciaFlow = remember(incidenciaId) {
+        viewModel.obtenerIncidenciaPorId(incidenciaId)
+    }
+    val incidencia by incidenciaFlow.collectAsState()
+    val prioridades = listOf("Baja", "Media", "Alta")
+
+    var editTitulo by rememberSaveable { mutableStateOf("") }
+    var editDescripcion by rememberSaveable { mutableStateOf("") }
+    var editPrioridad by rememberSaveable { mutableStateOf("Media") }
+
+    LaunchedEffect(incidencia?.id) {
+        incidencia?.let { item ->
+            editTitulo = item.titulo
+            editDescripcion = item.descripcion
+            editPrioridad = item.prioridad.ifBlank { "Media" }
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(24.dp)
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        TextButton(onClick = onBack, modifier = Modifier.align(Alignment.Start)) {
+            Text("← Volver")
+        }
+
+        Text(
+            text = "Detalle de incidencia #$incidenciaId",
+            style = MaterialTheme.typography.headlineSmall
+        )
+
+        val current = incidencia
+        if (current == null) {
+            Text("Cargando o registro no encontrado...")
+        } else {
+            OutlinedTextField(
+                value = editTitulo,
+                onValueChange = { editTitulo = it },
+                label = { Text("Titulo") },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true
+            )
+
+            OutlinedTextField(
+                value = editDescripcion,
+                onValueChange = { editDescripcion = it },
+                label = { Text("Descripcion") },
+                modifier = Modifier.fillMaxWidth(),
+                maxLines = 4
+            )
+
+            Text(text = "Prioridad:", style = MaterialTheme.typography.labelLarge)
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                prioridades.forEach { nivel ->
+                    val selected = editPrioridad == nivel
+                    FilterChip(
+                        selected = selected,
+                        onClick = { editPrioridad = nivel },
+                        label = { Text(nivel) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+
+            Button(
+                onClick = {
+                    viewModel.actualizarIncidencia(
+                        item = current,
+                        nuevoTitulo = editTitulo,
+                        nuevaDescripcion = editDescripcion,
+                        nuevaPrioridad = editPrioridad
+                    )
+                    onBack()
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Guardar cambios")
+            }
+
+            OutlinedButton(
+                onClick = { showDeleteDialog = true },
+                colors = ButtonDefaults.outlinedButtonColors(
+                    contentColor = MaterialTheme.colorScheme.error
+                ),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Eliminar incidencia")
+            }
+
+            if (showDeleteDialog) {
+                AlertDialog(
+                    onDismissRequest = { showDeleteDialog = false },
+                    title = { Text("Confirmar eliminacion") },
+                    text = {
+                        Text("¿Seguro que deseas eliminar \"${current.titulo}\"? Esta accion no se puede deshacer.")
+                    },
+                    confirmButton = {
+                        TextButton(
+                            onClick = {
+                                showDeleteDialog = false
+                                viewModel.eliminarIncidencia(current)
+                                onBack()
+                            }
+                        ) {
+                            Text(
+                                text = "Eliminar",
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showDeleteDialog = false }) {
+                            Text("Cancelar")
+                        }
+                    }
+                )
+            }
         }
     }
 }
